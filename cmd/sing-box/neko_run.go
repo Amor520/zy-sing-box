@@ -9,13 +9,13 @@ import (
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
+	"github.com/sagernet/sing/common/json"
 )
 
 var nekoCtx = context.TODO()
 
 func Create(nekoConfigContent []byte) (*box.Box, context.CancelFunc, error) {
-	var options option.Options
-	err := options.UnmarshalJSON(nekoConfigContent)
+	options, err := json.UnmarshalExtendedContext[option.Options](nekoCtx, nekoConfigContent)
 	if err != nil {
 		return nil, nil, err
 	}

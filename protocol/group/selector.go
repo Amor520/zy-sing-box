@@ -139,7 +139,7 @@ func (s *Selector) SelectOutbound(tag string) bool {
 	}
 	s.interruptGroup.Interrupt(s.interruptExternalConnections)
 	if nekoutils.Selector_OnProxySelected != nil {
-		nekoutils.Selector_OnProxySelected(s.tag, tag)
+		nekoutils.Selector_OnProxySelected(s.Tag(), tag)
 	}
 	return true
 }

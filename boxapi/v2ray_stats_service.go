@@ -4,18 +4,18 @@ import (
 	"context"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
-	"github.com/sagernet/sing/common/atomic"
 	"github.com/sagernet/sing/common/bufio"
 	E "github.com/sagernet/sing/common/exceptions"
 	N "github.com/sagernet/sing/common/network"
 )
 
 var (
-	_ adapter.V2RayStatsService = (*SbStatsService)(nil)
+	_ adapter.ConnectionTracker = (*SbStatsService)(nil)
 )
 
 type SbStatsService struct {
@@ -52,8 +52,12 @@ func NewSbStatsService(options option.V2RayStatsServiceOptions) *SbStatsService 
 	}
 }
 
-func (s *SbStatsService) RoutedConnection(inbound string, outbound string, user string, conn net.Conn) net.Conn {
-	return s.RoutedConnectionInternal(inbound, outbound, user, conn, true)
+func (s *SbStatsService) RoutedConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) net.Conn {
+	outbound := ""
+	if matchOutbound != nil {
+		outbound = matchOutbound.Tag()
+	}
+	return s.RoutedConnectionInternal(metadata.Inbound, outbound, metadata.User, conn, true)
 }
 
 func (s *SbStatsService) RoutedConnectionInternal(inbound string, outbound string, user string, conn net.Conn, directIn bool) net.Conn {
@@ -87,9 +91,15 @@ func (s *SbStatsService) RoutedConnectionInternal(inbound string, outbound strin
 	return conn
 }
 
-func (s *SbStatsService) RoutedPacketConnection(inbound string, outbound string, user string, conn N.PacketConn) N.PacketConn {
+func (s *SbStatsService) RoutedPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) N.PacketConn {
+	outbound := ""
+	if matchOutbound != nil {
+		outbound = matchOutbound.Tag()
+	}
 	var readCounter []*atomic.Int64
 	var writeCounter []*atomic.Int64
+	inbound := metadata.Inbound
+	user := metadata.User
 	countInbound := inbound != "" && s.inbounds[inbound]
 	countOutbound := outbound != "" && s.outbounds[outbound]
 	countUser := user != "" && s.users[user]
@@ -110,7 +120,7 @@ func (s *SbStatsService) RoutedPacketConnection(inbound string, outbound string,
 		writeCounter = append(writeCounter, s.loadOrCreateCounter("user>>>"+user+">>>traffic>>>downlink"))
 	}
 	s.access.Unlock()
-	return bufio.NewInt64CounterPacketConn(conn, readCounter, writeCounter)
+	return bufio.NewInt64CounterPacketConn(conn, readCounter, nil, writeCounter, nil)
 }
 
 func (s *SbStatsService) GetStats(ctx context.Context, name string, reset bool) (int64, error) {
