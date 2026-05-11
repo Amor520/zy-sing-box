@@ -139,7 +139,16 @@ func (s *SbStatsService) GetStats(ctx context.Context, name string, reset bool) 
 	return value, nil
 }
 
-// QueryStats
+func (s *SbStatsService) QueryStats(name string) int64 {
+	if s == nil {
+		return 0
+	}
+	value, err := s.GetStats(context.TODO(), name, true)
+	if err == nil {
+		return value
+	}
+	return 0
+}
 
 // GetSysStats
 
